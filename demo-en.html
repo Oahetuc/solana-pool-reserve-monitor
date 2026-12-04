@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solana Pool Reserve Monitor</title>
+<style>
+:root { color-scheme: dark; font-family: system-ui, sans-serif; color: #edf5f3; background: #101b1d; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 1000px; margin: 0 auto; padding: clamp(20px, 6vw, 72px) 20px; }
+h1 { margin: 0 0 14px; font-size: clamp(30px, 6vw, 56px); line-height: 1.12; }
+p, footer { color: #b0c6c2; line-height: 1.6; }
+.controls { display: flex; flex-wrap: wrap; align-items: end; gap: 20px; margin: 32px 0 20px; }
+label { display: grid; gap: 7px; font-weight: 600; }
+select, input { font: inherit; border-radius: 8px; border: 1px solid #62847e; color: inherit; background: #1a2b2d; padding: 9px 12px; }
+input { width: 105px; }
+#summary { color: #adebd4; font-size: 19px; font-weight: 650; }
+.table-wrap { overflow-x: auto; border: 1px solid #3e5d58; border-radius: 12px; }
+table { width: 100%; min-width: 650px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 15px 16px; border-bottom: 1px solid #3e5d58; }
+th { background: #223739; }
+tr:last-child td { border-bottom: 0; }
+td:nth-child(n+2):nth-child(-n+4), th:nth-child(n+2):nth-child(-n+4) { text-align: right; }
+small { display: block; color: #b0c6c2; margin-top: 5px; }
+.alert { color: #ffbe98; font-weight: 700; }
+footer { margin-top: 24px; }
+a { color: #adebd4; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Solana Pool Reserve Monitor</h1>
+  <p>Compare USD reserve valuations for the same pools and spot the largest declines.</p>
+  <div class="controls">
+    <label>Dataset
+      <select id="dataset">
+        <option value="live">Recorded snapshots · CoinGecko</option>
+        <option value="simulation">Synthetic snapshots · Alert test</option>
+      </select>
+    </label>
+    <label>Decline threshold (%)
+      <input id="threshold" type="number" min="0.01" max="100" step="0.01" value="30">
+    </label>
+  </div>
+  <p id="summary" aria-live="polite"></p>
+  <p id="period"></p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Pool comparison details">
+    <table aria-label="Solana pool changes">
+      <thead><tr><th scope="col">Pool</th><th scope="col">Baseline</th><th scope="col">Latest</th><th scope="col">Change</th><th scope="col">Status</th></tr></thead>
+      <tbody id="pools"></tbody>
+    </table>
+  </div>
+  <footer>
+    USD reserve estimates move with token prices. Missing pools are shown separately from zero reserves.
+    Recorded snapshots provided by <a href="https://www.coingecko.com/en/api">CoinGecko API</a>.
+  </footer>
+</main>
+<script type="application/json" id="snapshots">{"live": {"label": "Recorded CoinGecko snapshots", "times": ["2026-12-04T22:37:38+08:00", "2026-12-04T22:37:49+08:00"], "rows": [{"name": "SOL / USDC", "pool": "solana_Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE", "baseline": "17088345.692", "latest": "17071175.635", "change": "-0.1004781697975495286463215822", "status": "未达下降阈值"}, {"name": "WOJAK / SOL", "pool": "solana_E6RbuozUjZshXH3sRKgCaoXPzfc7EMFiyu4HRxf6ERrH", "baseline": "13843.8176", "latest": "13843.8176", "change": "0", "status": "未达下降阈值"}]}, "simulation": {"label": "Synthetic example", "times": ["2026-12-03T12:00:00+08:00", "2026-12-04T12:00:00+08:00"], "rows": [{"name": "ALPHA / SOL", "pool": "solana_alpha", "baseline": "100000", "latest": "55000", "change": "-45", "status": "下降预警"}, {"name": "BETA / SOL", "pool": "solana_beta", "baseline": "50000", "latest": "35000", "change": "-30", "status": "下降预警"}, {"name": "GAMMA / SOL", "pool": "solana_gamma", "baseline": "25000", "latest": "28000", "change": "12", "status": "未达下降阈值"}, {"name": "DELTA / SOL", "pool": "solana_delta", "baseline": "0", "latest": "11000", "change": null, "status": "Zero baseline"}, {"name": "GONE / SOL", "pool": "solana_gone", "baseline": "40000", "latest": null, "change": null, "status": "Missing from latest snapshot"}, {"name": "MISSING / SOL", "pool": "solana_missing", "baseline": "8000", "latest": null, "change": null, "status": "Reserve unavailable"}, {"name": "NEW / SOL", "pool": "solana_new", "baseline": null, "latest": "9000", "change": null, "status": "New observation"}]}}</script>
+<script>
+"use strict";
+const snapshots = JSON.parse(document.getElementById("snapshots").textContent);
+const dataset = document.getElementById("dataset");
+const threshold = document.getElementById("threshold");
+const summary = document.getElementById("summary");
+const period = document.getElementById("period");
+const pools = document.getElementById("pools");
+const usd = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD"});
+const formatUsd = value => value === null ? "—" : usd.format(Number(value));
+
+function render() {
+  const data = snapshots[dataset.value];
+  const limit = threshold.valueAsNumber;
+  const valid = Number.isFinite(limit) && limit >= 0.01 && limit <= 100;
+  let alerts = 0;
+  period.textContent = data.label + " · Beijing time " + data.times.map(time => time.slice(0, 19).replace("T", " ")).join(" to ");
+  pools.replaceChildren(...data.rows.map(row => {
+    const tr = document.createElement("tr");
+    const pool = tr.insertCell();
+    pool.textContent = row.name;
+    const address = document.createElement("small");
+    address.textContent = row.pool.slice(7, 15) + (row.pool.length > 15 ? "…" : "");
+    address.title = row.pool;
+    pool.append(address);
+    tr.insertCell().textContent = formatUsd(row.baseline);
+    tr.insertCell().textContent = formatUsd(row.latest);
+    const change = row.change === null ? null : Number(row.change);
+    tr.insertCell().textContent = change === null ? "—" : (change > 0 ? "+" : "") + change.toFixed(2) + "%";
+    const status = tr.insertCell();
+    const alert = valid && change !== null && change <= -limit;
+    if (alert) alerts += 1;
+    status.textContent = change === null ? row.status : !valid ? "Invalid threshold" : alert ? "Decline alert" : "No alert";
+    if (alert) status.className = "alert";
+    return tr;
+  }));
+  summary.textContent = valid ? alerts + " alerts · " + data.rows.length + " pools in comparison" : "Enter a threshold from 0.01 to 100.";
+}
+
+dataset.addEventListener("change", render);
+threshold.addEventListener("input", render);
+render();
+</script>
+</body>
+</html>

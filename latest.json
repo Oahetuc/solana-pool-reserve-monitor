@@ -1,0 +1,54 @@
+{
+  "captured_at": "2026-12-04T12:00:00+08:00",
+  "source": "synthetic",
+  "data": [
+    {
+      "id": "solana_alpha",
+      "type": "pool",
+      "attributes": {
+        "name": "ALPHA / SOL",
+        "reserve_in_usd": "55000"
+      }
+    },
+    {
+      "id": "solana_beta",
+      "type": "pool",
+      "attributes": {
+        "name": "BETA / SOL",
+        "reserve_in_usd": "35000"
+      }
+    },
+    {
+      "id": "solana_gamma",
+      "type": "pool",
+      "attributes": {
+        "name": "GAMMA / SOL",
+        "reserve_in_usd": "28000"
+      }
+    },
+    {
+      "id": "solana_delta",
+      "type": "pool",
+      "attributes": {
+        "name": "DELTA / SOL",
+        "reserve_in_usd": "11000"
+      }
+    },
+    {
+      "id": "solana_missing",
+      "type": "pool",
+      "attributes": {
+        "name": "MISSING / SOL",
+        "reserve_in_usd": null
+      }
+    },
+    {
+      "id": "solana_new",
+      "type": "pool",
+      "attributes": {
+        "name": "NEW / SOL",
+        "reserve_in_usd": "9000"
+      }
+    }
+  ]
+}

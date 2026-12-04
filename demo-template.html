@@ -1,0 +1,104 @@
+<!doctype html>
+<html %%language%%>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>%%title%%</title>
+<style>
+:root { color-scheme: dark; font-family: system-ui, sans-serif; color: #edf5f3; background: #101b1d; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 1000px; margin: 0 auto; padding: clamp(20px, 6vw, 72px) 20px; }
+h1 { margin: 0 0 14px; font-size: clamp(30px, 6vw, 56px); line-height: 1.12; }
+p, footer { color: #b0c6c2; line-height: 1.6; }
+.controls { display: flex; flex-wrap: wrap; align-items: end; gap: 20px; margin: 32px 0 20px; }
+label { display: grid; gap: 7px; font-weight: 600; }
+select, input { font: inherit; border-radius: 8px; border: 1px solid #62847e; color: inherit; background: #1a2b2d; padding: 9px 12px; }
+input { width: 105px; }
+#summary { color: #adebd4; font-size: 19px; font-weight: 650; }
+.table-wrap { overflow-x: auto; border: 1px solid #3e5d58; border-radius: 12px; }
+table { width: 100%; min-width: 650px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 15px 16px; border-bottom: 1px solid #3e5d58; }
+th { background: #223739; }
+tr:last-child td { border-bottom: 0; }
+td:nth-child(n+2):nth-child(-n+4), th:nth-child(n+2):nth-child(-n+4) { text-align: right; }
+small { display: block; color: #b0c6c2; margin-top: 5px; }
+.alert { color: #ffbe98; font-weight: 700; }
+footer { margin-top: 24px; }
+a { color: #adebd4; }
+</style>
+</head>
+<body>
+<main>
+  <h1>%%title%%</h1>
+  <p>%%intro%%</p>
+  <div class="controls">
+    <label>%%dataset%%
+      <select id="dataset">
+        <option value="live">%%live_option%%</option>
+        <option value="simulation">%%sim_option%%</option>
+      </select>
+    </label>
+    <label>%%threshold%%
+      <input id="threshold" type="number" min="0.01" max="100" step="0.01" value="30">
+    </label>
+  </div>
+  <p id="summary" aria-live="polite"></p>
+  <p id="period"></p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="%%region_label%%">
+    <table aria-label="%%table_label%%">
+      <thead><tr><th scope="col">%%pool%%</th><th scope="col">%%baseline%%</th><th scope="col">%%latest%%</th><th scope="col">%%change%%</th><th scope="col">%%status%%</th></tr></thead>
+      <tbody id="pools"></tbody>
+    </table>
+  </div>
+  <footer>
+    %%method_note%%
+    %%credit_before%%<a href="https://www.coingecko.com/en/api">CoinGecko API</a>%%credit_after%%
+  </footer>
+</main>
+<script type="application/json" id="snapshots">%%snapshots%%</script>
+<script>
+"use strict";
+const snapshots = JSON.parse(document.getElementById("snapshots").textContent);
+const dataset = document.getElementById("dataset");
+const threshold = document.getElementById("threshold");
+const summary = document.getElementById("summary");
+const period = document.getElementById("period");
+const pools = document.getElementById("pools");
+const usd = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD"});
+const formatUsd = value => value === null ? "—" : usd.format(Number(value));
+
+function render() {
+  const data = snapshots[dataset.value];
+  const limit = threshold.valueAsNumber;
+  const valid = Number.isFinite(limit) && limit >= 0.01 && limit <= 100;
+  let alerts = 0;
+  period.textContent = data.label + "%%beijing_time%%" + data.times.map(time => time.slice(0, 19).replace("T", " ")).join(%%time_separator%%);
+  pools.replaceChildren(...data.rows.map(row => {
+    const tr = document.createElement("tr");
+    const pool = tr.insertCell();
+    pool.textContent = row.name;
+    const address = document.createElement("small");
+    address.textContent = row.pool.slice(7, 15) + (row.pool.length > 15 ? "…" : "");
+    address.title = row.pool;
+    pool.append(address);
+    tr.insertCell().textContent = formatUsd(row.baseline);
+    tr.insertCell().textContent = formatUsd(row.latest);
+    const change = row.change === null ? null : Number(row.change);
+    tr.insertCell().textContent = change === null ? "—" : (change > 0 ? "+" : "") + change.toFixed(2) + "%";
+    const status = tr.insertCell();
+    const alert = valid && change !== null && change <= -limit;
+    if (alert) alerts += 1;
+    status.textContent = change === null ? row.status : !valid ? "%%invalid%%" : alert ? "%%alert%%" : "%%clear%%";
+    if (alert) status.className = "alert";
+    return tr;
+  }));
+  summary.textContent = valid ? alerts + "%%alert_count%%" + data.rows.length + "%%row_count%%" : "%%threshold_help%%";
+}
+
+dataset.addEventListener("change", render);
+threshold.addEventListener("input", render);
+render();
+</script>
+</body>
+</html>
