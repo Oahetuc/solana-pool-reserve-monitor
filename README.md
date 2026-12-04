@@ -28,3 +28,9 @@ The collector reads `reserve_in_usd` for each address from the [CoinGecko Solana
 The two live captures on December 4, 2026 were about 11 seconds apart. Orca SOL/USDC moved by −0.10% and WOJAK/SOL was unchanged. This short window exercises collection and comparison. The synthetic dataset demonstrates what happens when a pool crosses the alert threshold. USD reserves can fall when token prices fall, so a reserve decline alone does not establish a withdrawal.
 
 The collector, comparison report, and demo were built during Long Tail on December 4, 2026.
+
+## Screenshots
+
+![Recorded CoinGecko snapshots for two pools](demo-shot-1.png)
+
+![Synthetic dataset showing two alerts at a 30% threshold](demo-shot-2.png)
